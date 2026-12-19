@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monopoly Deal Online</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- ========== LANDING / HOME VIEW ========== -->
+    <section id="view-home" class="view active">
+      <div class="home-card">
+        <div class="brand-badge">NO LOGIN • REAL-TIME</div>
+        <h1 class="brand-title">MONOPOLY <span>DEAL</span></h1>
+        <p class="brand-sub">Sưu tầm đủ 3 bộ bất động sản khác màu để giành chiến thắng! (2–5 người chơi)</p>
+
+        <div class="form-group">
+          <label for="input-name">Tên hiển thị của bạn</label>
+          <input id="input-name" type="text" maxlength="20" placeholder="Ví dụ: Minh, Lan, Tú..." autocomplete="off" />
+        </div>
+
+        <div class="home-actions">
+          <button id="btn-create-room" class="btn btn-primary btn-lg">
+            <span>＋</span> Tạo phòng mới
+          </button>
+        </div>
+
+        <div class="divider"><span>HOẶC VÀO PHÒNG CÓ SẴN</span></div>
+
+        <div class="join-row">
+          <input id="input-room-code" type="text" maxlength="6" placeholder="Nhập mã phòng (VD: A8K2P)" autocomplete="off" />
+          <button id="btn-join-room" class="btn btn-accent">Vào phòng</button>
+        </div>
+
+        <div id="public-rooms-wrap" class="public-rooms hidden">
+          <div class="public-rooms-title">Phòng đang chờ người chơi</div>
+          <div id="public-rooms-list" class="public-rooms-list"></div>
+        </div>
+
+        <button id="btn-home-rules" class="btn-link">📖 Xem luật chơi nhanh</button>
+      </div>
+    </section>
+
+    <!-- ========== WAITING LOBBY VIEW ========== -->
+    <section id="view-lobby" class="view">
+      <div class="lobby-card">
+        <div class="lobby-header">
+          <div>
+            <div class="lobby-label">MÃ PHÒNG CHỜ</div>
+            <div class="lobby-code-row">
+              <span id="lobby-code" class="lobby-code">-----</span>
+              <button id="btn-copy-code" class="btn btn-sm btn-ghost">📋 Sao chép link</button>
+            </div>
+          </div>
+          <button id="btn-leave-lobby" class="btn btn-sm btn-danger-outline">Rời phòng</button>
+        </div>
+
+        <div class="lobby-players-header">
+          <span>Người chơi (<strong id="lobby-player-count">0</strong>/5)</span>
+          <span class="hint-text">Cần tối thiểu 2 người để bắt đầu</span>
+        </div>
+
+        <div id="lobby-players-list" class="lobby-players-list"></div>
+
+        <div class="lobby-footer">
+          <button id="btn-add-bot" class="btn btn-ghost">🤖 + Thêm Bot</button>
+          <button id="btn-start-game" class="btn btn-primary btn-lg">🚀 Bắt đầu ván đấu</button>
+        </div>
+        <div id="lobby-waiting-msg" class="lobby-waiting-msg hidden">
+          Đang chờ chủ phòng bấm <strong>Bắt đầu ván đấu</strong>...
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== GAME TABLE VIEW ========== -->
+    <section id="view-game" class="view">
+      <!-- Top Bar -->
+      <header class="game-topbar">
+        <div class="topbar-left">
+          <span class="pill-code" id="game-room-code" title="Bấm để sao chép link phòng">-----</span>
+          <span class="pill-status" id="turn-indicator">Lượt...</span>
+          <span class="pill-plays" id="plays-indicator">Lượt đánh: 3/3</span>
+        </div>
+        <div class="topbar-right">
+          <button id="btn-toggle-log" class="icon-btn" title="Nhật ký ván đấu">📜</button>
+          <button id="btn-rules" class="icon-btn" title="Luật chơi">❓</button>
+          <button id="btn-mute" class="icon-btn" title="Bật/tắt âm thanh">🔊</button>
+          <button id="btn-leave-game" class="btn btn-sm btn-danger-outline">Rời</button>
+        </div>
+      </header>
+
+      <!-- Opponents Area -->
+      <div id="opponents-zone" class="opponents-zone"></div>
+
+      <!-- Center Table -->
+      <div class="table-center">
+        <div class="pile-box">
+          <div class="deck-stack" id="draw-pile">
+            <div class="deck-label">RÚT BÀI</div>
+            <div class="deck-count" id="draw-count">0</div>
+          </div>
+          <div class="pile-caption">Chồng rút</div>
+        </div>
+
+        <div class="center-info">
+          <div id="pending-banner" class="pending-banner hidden"></div>
+          <div id="last-log-banner" class="last-log-banner">Chào mừng đến với Monopoly Deal!</div>
+          <div class="center-controls">
+            <button id="btn-end-turn" class="btn btn-accent hidden">Kết thúc lượt ⟶</button>
+          </div>
+        </div>
+
+        <div class="pile-box">
+          <div id="discard-pile" class="discard-slot">
+            <span class="discard-empty">Trống</span>
+          </div>
+          <div class="pile-caption">Bài bỏ (<span id="discard-count">0</span>)</div>
+        </div>
+      </div>
+
+      <!-- My Table Area (Bank + Properties) -->
+      <div class="my-table">
+        <div class="my-bank-panel">
+          <div class="panel-header">
+            <span>💰 Ngân hàng</span>
+            <strong id="my-bank-total">$0M</strong>
+          </div>
+          <div id="my-bank-cards" class="bank-cards"></div>
+        </div>
+
+        <div class="my-props-panel">
+          <div class="panel-header">
+            <span>🏠 Tài sản của bạn</span>
+            <span class="sets-badge" id="my-sets-count">0 / 3 bộ đủ</span>
+          </div>
+          <div id="my-properties" class="properties-grid"></div>
+        </div>
+      </div>
+
+      <!-- My Hand -->
+      <div class="my-hand-panel">
+        <div class="hand-header">
+          <span>🃏 Bài trên tay (<strong id="my-hand-count">0</strong>/7)</span>
+          <span id="hand-hint" class="hand-hint">Bấm vào lá bài để sử dụng</span>
+        </div>
+        <div id="my-hand" class="hand-cards"></div>
+      </div>
+
+      <!-- Side Log Drawer -->
+      <aside id="log-drawer" class="log-drawer hidden">
+        <div class="log-drawer-header">
+          <strong>📜 Nhật ký ván đấu</strong>
+          <button id="btn-close-log" class="icon-btn">✕</button>
+        </div>
+        <div id="log-list" class="log-list"></div>
+      </aside>
+    </section>
+  </div>
+
+  <!-- ========== GENERIC MODAL ========== -->
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div id="modal-box" class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-title">Tiêu đề</h3>
+        <button id="modal-close" class="icon-btn">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- ========== TOAST ========== -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/sound.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

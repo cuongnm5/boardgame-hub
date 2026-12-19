@@ -1,0 +1,13 @@
+{
+  "name": "monopoly-deal-web",
+  "version": "1.0.0",
+  "description": "Multiplayer Monopoly Deal card game playable in the browser without login",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

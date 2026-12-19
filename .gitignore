@@ -1,0 +1,7 @@
+node_modules/
+dist/
+logs/
+.pids/
+*.log
+.DS_Store
+who-is-spy/leaderboard.json
