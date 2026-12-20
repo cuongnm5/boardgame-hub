@@ -4,7 +4,7 @@ import { state, PHASES } from './state.js';
 import { sound } from './sound.js';
 import { renderHomeScreen } from './components/HomeScreen.js';
 import { renderSetupScreen } from './components/SetupScreen.js';
-import { renderRevealScreen } from './components/RevealScreen.js';
+import { renderRevealScreen, resetRevealFlip } from './components/RevealScreen.js';
 import { renderVotingScreen } from './components/VotingScreen.js';
 import { renderGameOverScreen } from './components/GameOverScreen.js';
 import { showRulesModal } from './components/RulesModal.js';
@@ -81,6 +81,8 @@ function renderApp() {
 
   const screenContainer = document.getElementById('screen-container');
   if (!screenContainer) return;
+
+  if (state.phase !== PHASES.REVEAL) resetRevealFlip();
 
   switch (state.phase) {
     case PHASES.HOME:

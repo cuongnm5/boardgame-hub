@@ -6,6 +6,11 @@ import { escapeHtml } from '../utils.js';
 // Giữ trạng thái lật thẻ khi màn hình render lại (mỗi lần có người bấm sẵn sàng)
 let flippedKey = null;
 
+// Gọi khi rời màn lật thẻ để ván sau luôn bắt đầu với hồ sơ đang gập
+export function resetRevealFlip() {
+  flippedKey = null;
+}
+
 export function renderRevealScreen(container, state) {
   const me = state.getMe();
   if (!me) return;

@@ -41,12 +41,17 @@ function loadLeaderboard() {
   try {
     if (fs.existsSync(LEADERBOARD_FILE)) {
       const data = JSON.parse(fs.readFileSync(LEADERBOARD_FILE, 'utf8'));
-      if (data && typeof data === 'object' && !Array.isArray(data)) return data;
+      if (data && typeof data === 'object' && !Array.isArray(data)) {
+        // Object không có prototype: tên như "__proto__" chỉ là một key bình thường
+        const board = Object.create(null);
+        for (const [key, entry] of Object.entries(data)) board[key] = entry;
+        return board;
+      }
     }
   } catch (e) {
     console.warn('Could not load leaderboard.json:', e.message);
   }
-  return {};
+  return Object.create(null);
 }
 
 const leaderboard = loadLeaderboard();
