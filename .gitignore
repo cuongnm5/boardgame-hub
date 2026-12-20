@@ -5,3 +5,4 @@ logs/
 *.log
 .DS_Store
 who-is-spy/leaderboard.json
+monopoly-deal/leaderboard.json

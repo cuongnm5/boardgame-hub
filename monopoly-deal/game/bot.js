@@ -8,6 +8,7 @@ const {
   bankCard,
   respondPending,
   endTurn,
+  drawForTurn,
   discardCards
 } = require('./engine');
 
@@ -99,6 +100,11 @@ function runBotPendingStep(state, botId) {
 function runBotTurnStep(state, botId) {
   const current = state.players[state.currentTurnIndex];
   if (!current || current.id !== botId) return false;
+
+  if (state.phase === 'draw') {
+    drawForTurn(state, botId);
+    return true;
+  }
 
   if (state.phase === 'discard') {
     const need = current.hand.length - 7;

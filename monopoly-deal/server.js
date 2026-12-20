@@ -1,4 +1,5 @@
 const path = require('path');
+const fs = require('fs');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
@@ -11,6 +12,7 @@ const {
   moveWildcard,
   respondPending,
   endTurn,
+  drawForTurn,
   discardCards,
   serializeForPlayer
 } = require('./game/engine');
@@ -30,6 +32,68 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/meta', (req, res) => {
   res.json({ propertyGroups: PROPERTY_GROUPS });
+});
+
+// ===== Bảng xếp hạng: lưu theo tên người chơi (không phân biệt hoa/thường) vào leaderboard.json =====
+const LEADERBOARD_FILE = process.env.LEADERBOARD_FILE || path.join(__dirname, 'leaderboard.json');
+
+function loadLeaderboard() {
+  try {
+    if (fs.existsSync(LEADERBOARD_FILE)) {
+      const data = JSON.parse(fs.readFileSync(LEADERBOARD_FILE, 'utf8'));
+      if (data && typeof data === 'object' && !Array.isArray(data)) return data;
+    }
+  } catch (e) {
+    console.warn('Could not load leaderboard.json:', e.message);
+  }
+  return {};
+}
+
+const leaderboard = loadLeaderboard();
+
+function saveLeaderboard() {
+  try {
+    const tmp = `${LEADERBOARD_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(leaderboard, null, 2), 'utf8');
+    fs.renameSync(tmp, LEADERBOARD_FILE);
+  } catch (e) {
+    console.warn('Could not save leaderboard.json:', e.message);
+  }
+}
+
+function getSortedLeaderboard(limit = 50) {
+  return Object.values(leaderboard)
+    .sort((a, b) => b.wins - a.wins || (b.wins / (b.games || 1)) - (a.wins / (a.games || 1)) || a.name.localeCompare(b.name, 'vi'))
+    .slice(0, limit);
+}
+
+// Ghi kết quả một lần cho mỗi ván đã có người thắng. Bot không được tính.
+function recordGameResult(room) {
+  const game = room.game;
+  if (!game || !game.winnerId || game.resultRecorded) return;
+  game.resultRecorded = true;
+  let changed = false;
+  for (const p of game.players) {
+    if (p.isBot) continue;
+    const name = String(p.name || '').trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (!leaderboard[key]) leaderboard[key] = { name, wins: 0, games: 0 };
+    const entry = leaderboard[key];
+    entry.name = name;
+    entry.games = (entry.games || 0) + 1;
+    if (p.id === game.winnerId) entry.wins += 1;
+    entry.lastPlayedAt = new Date().toISOString();
+    changed = true;
+  }
+  if (changed) {
+    saveLeaderboard();
+    io.emit('leaderboard:update', getSortedLeaderboard());
+  }
+}
+
+app.get('/api/leaderboard', (req, res) => {
+  res.json({ leaderboard: getSortedLeaderboard() });
 });
 
 // In-memory room store
@@ -67,6 +131,7 @@ function broadcastRoomList() {
 }
 
 function broadcastRoom(room) {
+  recordGameResult(room);
   const lobbyPayload = {
     code: room.code,
     status: room.status,
@@ -179,6 +244,7 @@ function leaveCurrentRoom(socket, explicit = false) {
 
 io.on('connection', (socket) => {
   socket.emit('rooms:list', getPublicRoomList());
+  socket.emit('leaderboard:update', getSortedLeaderboard());
 
   socket.on('rooms:get', () => {
     socket.emit('rooms:list', getPublicRoomList());
@@ -389,6 +455,19 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
     scheduleBotIfNeeded(room);
     if (ack) ack({ ok: true });
+  });
+
+  socket.on('game:draw', (_, ack) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || !room.game) return;
+    const res = drawForTurn(room.game, socket.data.playerId);
+    if (res.error) {
+      if (ack) ack(res);
+      return;
+    }
+    broadcastRoom(room);
+    scheduleBotIfNeeded(room);
+    if (ack) ack(res);
   });
 
   socket.on('game:endTurn', (_, ack) => {

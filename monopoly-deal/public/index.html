@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="app">
@@ -41,7 +41,10 @@
           <div id="public-rooms-list" class="public-rooms-list"></div>
         </div>
 
-        <button id="btn-home-rules" class="btn-link">📖 Xem luật chơi nhanh</button>
+        <div class="home-links">
+          <button id="btn-home-rules" class="btn-link">📖 Xem luật chơi nhanh</button>
+          <button id="btn-home-leaderboard" class="btn-link">🏆 Bảng xếp hạng</button>
+        </div>
       </div>
     </section>
 
@@ -87,67 +90,77 @@
         </div>
         <div class="topbar-right">
           <button id="btn-toggle-log" class="icon-btn" title="Nhật ký ván đấu">📜</button>
+          <button id="btn-leaderboard" class="icon-btn" title="Bảng xếp hạng">🏆</button>
           <button id="btn-rules" class="icon-btn" title="Luật chơi">❓</button>
           <button id="btn-mute" class="icon-btn" title="Bật/tắt âm thanh">🔊</button>
           <button id="btn-leave-game" class="btn btn-sm btn-danger-outline">Rời</button>
         </div>
       </header>
 
-      <!-- Opponents Area -->
-      <div id="opponents-zone" class="opponents-zone"></div>
+      <!-- Round table: opponents seated around the felt, piles in the middle -->
+      <div class="table-area">
+        <div id="felt-table" class="felt-table">
+          <div class="felt-rim"></div>
+          <div id="seat-ring" class="seat-ring"></div>
 
-      <!-- Center Table -->
-      <div class="table-center">
-        <div class="pile-box">
-          <div class="deck-stack" id="draw-pile">
-            <div class="deck-label">RÚT BÀI</div>
-            <div class="deck-count" id="draw-count">0</div>
+          <div class="table-center">
+            <div class="center-piles">
+              <div class="pile-box">
+                <div class="deck-stack" id="draw-pile" title="Chồng rút">
+                  <div class="card-back deck-layer l3"></div>
+                  <div class="card-back deck-layer l2"></div>
+                  <div class="card-back deck-layer l1"><span class="deck-count" id="draw-count">0</span></div>
+                </div>
+                <div class="pile-caption">Chồng rút</div>
+              </div>
+              <div class="pile-box">
+                <div id="discard-pile" class="discard-slot">
+                  <span class="discard-empty">Trống</span>
+                </div>
+                <div class="pile-caption">Bài bỏ (<span id="discard-count">0</span>)</div>
+              </div>
+            </div>
+            <div class="center-info">
+              <div id="pending-banner" class="pending-banner hidden"></div>
+              <div id="last-log-banner" class="last-log-banner">Chào mừng đến với Monopoly Deal!</div>
+              <div class="center-controls">
+                <button id="btn-draw" class="btn btn-draw hidden">Rút 2 lá</button>
+                <button id="btn-end-turn" class="btn btn-accent hidden">Kết thúc lượt ⟶</button>
+              </div>
+            </div>
           </div>
-          <div class="pile-caption">Chồng rút</div>
-        </div>
 
-        <div class="center-info">
-          <div id="pending-banner" class="pending-banner hidden"></div>
-          <div id="last-log-banner" class="last-log-banner">Chào mừng đến với Monopoly Deal!</div>
-          <div class="center-controls">
-            <button id="btn-end-turn" class="btn btn-accent hidden">Kết thúc lượt ⟶</button>
-          </div>
-        </div>
-
-        <div class="pile-box">
-          <div id="discard-pile" class="discard-slot">
-            <span class="discard-empty">Trống</span>
-          </div>
-          <div class="pile-caption">Bài bỏ (<span id="discard-count">0</span>)</div>
+          <div id="my-seat-badge" class="my-seat-badge"></div>
         </div>
       </div>
 
-      <!-- My Table Area (Bank + Properties) -->
-      <div class="my-table">
-        <div class="my-bank-panel">
-          <div class="panel-header">
-            <span>💰 Ngân hàng</span>
-            <strong id="my-bank-total">$0M</strong>
+      <!-- My seat: bank + properties + hand -->
+      <div class="my-area">
+        <div class="my-table">
+          <div class="my-bank-panel">
+            <div class="panel-header">
+              <span>💰 Ngân hàng</span>
+              <strong id="my-bank-total">$0M</strong>
+            </div>
+            <div id="my-bank-cards" class="bank-cards"></div>
           </div>
-          <div id="my-bank-cards" class="bank-cards"></div>
+
+          <div class="my-props-panel">
+            <div class="panel-header">
+              <span>🏠 Tài sản của bạn</span>
+              <span class="sets-badge" id="my-sets-count">0 / 3 bộ đủ</span>
+            </div>
+            <div id="my-properties" class="properties-grid"></div>
+          </div>
         </div>
 
-        <div class="my-props-panel">
-          <div class="panel-header">
-            <span>🏠 Tài sản của bạn</span>
-            <span class="sets-badge" id="my-sets-count">0 / 3 bộ đủ</span>
+        <div class="my-hand-panel">
+          <div class="hand-header">
+            <span>🃏 Bài trên tay (<strong id="my-hand-count">0</strong>/7)</span>
+            <span id="hand-hint" class="hand-hint">Bấm vào lá bài để sử dụng</span>
           </div>
-          <div id="my-properties" class="properties-grid"></div>
+          <div id="my-hand" class="hand-cards"></div>
         </div>
-      </div>
-
-      <!-- My Hand -->
-      <div class="my-hand-panel">
-        <div class="hand-header">
-          <span>🃏 Bài trên tay (<strong id="my-hand-count">0</strong>/7)</span>
-          <span id="hand-hint" class="hand-hint">Bấm vào lá bài để sử dụng</span>
-        </div>
-        <div id="my-hand" class="hand-cards"></div>
       </div>
 
       <!-- Side Log Drawer -->
@@ -176,8 +189,8 @@
   <!-- ========== TOAST ========== -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/socket.io/socket.io.js"></script>
-  <script src="/sound.js"></script>
-  <script src="/app.js"></script>
+  <script src="socket.io/socket.io.js"></script>
+  <script src="sound.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

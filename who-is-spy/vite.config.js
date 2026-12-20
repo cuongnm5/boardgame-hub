@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  // Đường dẫn tài nguyên tương đối để chạy được cả ở domain gốc lẫn subpath (vd: /spy/)
+  base: './',
   server: {
     host: true,
     port: 5173,

@@ -1,6 +1,7 @@
 // Quản lý trạng thái Multiplayer qua Socket.IO cho Game Ai Là Gián Điệp
 import { io } from 'socket.io-client';
 import { CATEGORIES } from './words.js';
+import { getBasePath, setUrlRoom } from './utils.js';
 
 export const PHASES = {
   HOME: 'HOME',
@@ -35,7 +36,8 @@ export class GameState {
   constructor() {
     this.listeners = [];
     this.toastListeners = [];
-    this.socket = io();
+    // Hỗ trợ chạy sau reverse proxy có subpath (vd: /spy/socket.io)
+    this.socket = io({ path: `${getBasePath()}socket.io` });
 
     this.playerId = getOrCreatePlayerId();
     this.playerName = localStorage.getItem('wis_player_name') || '';
@@ -195,7 +197,7 @@ export class GameState {
     this.viewerVote = null;
     this.lastVoteResult = null;
     this.history = [];
-    window.history.replaceState(null, '', '/');
+    setUrlRoom(null);
     this.notify();
   }
 
@@ -208,7 +210,7 @@ export class GameState {
     }
     this.socket.emit('room:create', { playerId: this.playerId, playerName: this.playerName }, (res) => {
       if (res?.error) return this.emitToast(res.error, 'error');
-      window.history.replaceState(null, '', `/?room=${res.code}`);
+      setUrlRoom(res.code);
       this.emitToast(`Đã tạo phòng ${res.code}!`, 'success');
     });
   }
@@ -226,7 +228,7 @@ export class GameState {
     }
     this.socket.emit('room:join', { code: clean, playerId: this.playerId, playerName: this.playerName }, (res) => {
       if (res?.error) return this.emitToast(res.error, 'error');
-      window.history.replaceState(null, '', `/?room=${res.code}`);
+      setUrlRoom(res.code);
       this.emitToast(res.reconnected ? 'Đã kết nối lại phòng!' : `Đã vào phòng ${res.code}!`, 'success');
     });
   }

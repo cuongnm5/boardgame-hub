@@ -1,6 +1,7 @@
 // Màn hình Bầu chọn bằng điện thoại gọn gàng & Gián điệp đoán từ
 import { sound } from '../sound.js';
 import { ROLES, PHASES } from '../state.js';
+import { escapeHtml } from '../utils.js';
 
 export function renderVotingScreen(container, state) {
   if (state.phase === PHASES.ELIMINATED_REVEAL) {
@@ -16,18 +17,20 @@ export function renderVotingScreen(container, state) {
   const canGuess = isAlive && (isBlind || me.role === ROLES.IMPOSTER || me.role === ROLES.MR_WHITE);
   let selectedTargetId = state.viewerVote || null;
 
+  const required = Math.floor(state.livingCount / 2) + 1;
   let prevResultHtml = '';
   if (state.lastVoteResult && (state.lastVoteResult.type === 'TIE_OR_SKIP' || state.lastVoteResult.type === 'NO_MAJORITY')) {
-    const isNoMaj = state.lastVoteResult.type === 'NO_MAJORITY';
-    const detailsHtml = (state.lastVoteResult.details || []).map(d =>
-      `<span class="vote-breakdown-chip">${d.voterAvatar} ${d.voterName} → <strong>${d.targetName}</strong></span>`
+    const r = state.lastVoteResult;
+    const isNoMaj = r.type === 'NO_MAJORITY';
+    const detailsHtml = (r.details || []).map(d =>
+      `<span class="vote-breakdown-chip">${d.voterAvatar} ${escapeHtml(d.voterName)} → <strong>${escapeHtml(d.targetName)}</strong></span>`
     ).join('');
     const titleText = isNoMaj
-      ? `⚖️ Vòng ${state.lastVoteResult.round}: Chưa quá bán (${state.lastVoteResult.maxVotes}/${state.lastVoteResult.livingCount}, cần ≥ ${state.lastVoteResult.requiredVotes} phiếu) — Không ai bị loại!`
-      : `🤝 Vòng ${state.lastVoteResult.round}: Hòa / Bỏ qua — Không ai bị loại!`;
+      ? `Vòng ${r.round}: cao nhất ${r.maxVotes}/${r.livingCount} phiếu, chưa đủ ${r.requiredVotes}. Không ai bị loại.`
+      : `Vòng ${r.round}: hòa phiếu hoặc bỏ qua. Không ai bị loại.`;
     prevResultHtml = `
       <div class="result-banner">
-        <div style="font-weight: 800; color: var(--accent-gold);">${titleText}</div>
+        <p>${titleText}</p>
         ${detailsHtml ? `<div class="vote-breakdown-list">${detailsHtml}</div>` : ''}
       </div>
     `;
@@ -38,43 +41,47 @@ export function renderVotingScreen(container, state) {
     const isDisabled = !isAlive || isSelf;
     const isSelected = selectedTargetId === p.id;
     return `
-      <div class="vote-target-card ${isSelected ? 'selected' : ''} ${isDisabled ? 'is-disabled' : ''}" data-player-id="${p.id}" data-disabled="${isDisabled ? '1' : '0'}">
-        <span class="vote-check-dot">${p.hasVoted ? '✅' : ''}</span>
-        <div class="vote-avatar" style="background: ${p.color}25; border: 2px solid ${p.color};">${p.avatar}</div>
-        <div style="font-family: var(--font-heading); font-weight: 700; font-size: 14px; color: #fff;">
-          ${p.name}${isSelf ? ' <span style="color:var(--accent-cyan); font-size:11px;">(Bạn)</span>' : ''}
-        </div>
-      </div>
+      <button type="button" class="vote-target-card ${isSelected ? 'selected' : ''} ${isDisabled ? 'is-disabled' : ''}" data-player-id="${escapeHtml(p.id)}" data-disabled="${isDisabled ? '1' : '0'}" ${isDisabled ? 'aria-disabled="true"' : ''} aria-pressed="${isSelected}">
+        ${p.hasVoted ? '<span class="vote-check-dot" title="Đã bỏ phiếu">Đã vote</span>' : ''}
+        <span class="avatar avatar-lg" style="--seat: ${p.color};">${p.avatar}</span>
+        <span class="vote-name">${escapeHtml(p.name)}</span>
+        ${isSelf ? '<span class="tag">Bạn</span>' : ''}
+      </button>
     `;
   }).join('');
 
   const deadPlayers = state.players.filter(p => !p.isAlive);
   const deadHtml = deadPlayers.length === 0 ? '' : `
-    <div class="status-pills-row">
+    <div class="graveyard">
+      <span class="graveyard-label">Đã bị loại</span>
       ${deadPlayers.map(d => `
-        <span class="status-chip dead">${d.avatar} ${d.name} (${d.role === ROLES.IMPOSTER ? 'Spy' : d.role === ROLES.MR_WHITE ? 'Mr.W' : 'Dân'})</span>
+        <span class="status-chip dead">${d.avatar} ${escapeHtml(d.name)} · ${d.role === ROLES.IMPOSTER ? 'Gián điệp' : d.role === ROLES.MR_WHITE ? 'Mr. White' : 'Dân'}</span>
       `).join('')}
     </div>
   `;
 
+  const selectedName = livingPlayers.find(p => p.id === selectedTargetId)?.name || '';
+
   container.innerHTML = `
-    <div class="gameplay-layout">
+    <div class="stack gameplay-layout">
       <div class="voting-header">
-        <div class="status-pills-row" style="margin-bottom: 6px;">
-          <span class="status-chip" style="color: var(--accent-crimson); border-color: rgba(255,42,109,0.4);">Vòng ${state.currentRound}</span>
-          ${isBlind ? `<span class="status-chip" style="color: #ddd6fe; border-color: rgba(139,92,246,0.45);">❓ Ẩn danh</span>` : ''}
-          <span class="status-chip" style="color: var(--accent-cyan); border-color: rgba(0,242,254,0.35);">Đã vote ${state.votedCount}/${state.livingCount}</span>
-          <span class="status-chip" style="color: var(--accent-gold); border-color: rgba(245,158,11,0.4);">Loại khi ≥ ${Math.floor(state.livingCount / 2) + 1} phiếu</span>
+        <div class="round-line">
+          <span class="round-num">Vòng ${state.currentRound}</span>
+          ${isBlind ? '<span class="tag tag-blind">Ẩn danh</span>' : ''}
         </div>
-        <div class="voting-title">${isBlind ? 'Bầu chọn / Đoán từ' : 'Bầu chọn Gián điệp'}</div>
-        ${!isAlive ? `<p class="voting-subtitle">💀 Bạn đã bị loại — đang chờ kết quả.</p>` : ''}
+        <h1 class="voting-title">${isBlind ? 'Ai khác phe bạn?' : 'Ai là gián điệp?'}</h1>
+        <div class="vote-meter">
+          <div class="progress-track"><div class="progress-fill" style="width: ${state.livingCount ? (state.votedCount / state.livingCount) * 100 : 0}%"></div></div>
+          <span>${state.votedCount}/${state.livingCount} đã bỏ phiếu · cần ${required} phiếu để loại</span>
+        </div>
+        ${!isAlive ? '<p class="voting-subtitle">Bạn đã bị loại. Hãy xem mọi người chơi tiếp.</p>' : ''}
       </div>
 
       ${me ? `
         <div class="voting-toolbar">
-          <button type="button" class="btn btn-secondary btn-sm" id="peek-word-btn">👁️ Từ của tôi</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="peek-word-btn">Xem lại từ của tôi</button>
           ${canGuess ? `
-            <button type="button" class="btn btn-warning btn-sm" id="open-spy-guess-btn">${isBlind ? '🎯 Đoán từ phe kia' : '🎯 Đoán từ dân làng'}</button>
+            <button type="button" class="btn btn-warning btn-sm" id="open-spy-guess-btn">${isBlind ? 'Đoán từ phe kia' : 'Đoán từ của Dân'}</button>
           ` : ''}
         </div>
       ` : ''}
@@ -86,21 +93,19 @@ export function renderVotingScreen(container, state) {
       ${deadHtml}
 
       ${isAlive ? `
-        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
+        <div class="vote-actions sticky-cta">
           <button type="button" class="btn btn-danger btn-block btn-lg" id="confirm-vote-btn" ${!selectedTargetId || selectedTargetId === 'SKIP' ? 'disabled' : ''}>
-            ${selectedTargetId && selectedTargetId !== 'SKIP'
-              ? `Gửi phiếu: <strong>${livingPlayers.find(p => p.id === selectedTargetId)?.name || ''}</strong>`
-              : 'Chọn 1 người để vote'}
+            ${selectedTargetId && selectedTargetId !== 'SKIP' ? `Bỏ phiếu loại ${escapeHtml(selectedName)}` : 'Chọn một người để bỏ phiếu'}
           </button>
-          <button type="button" class="btn btn-secondary btn-sm btn-block" id="skip-vote-btn" style="${state.viewerVote === 'SKIP' ? 'border-color: var(--accent-gold); color: var(--accent-gold);' : ''}">
-            ${state.viewerVote === 'SKIP' ? '✓ Đã chọn Bỏ qua' : 'Bỏ qua vòng này'}
+          <button type="button" class="btn btn-ghost btn-sm btn-block ${state.viewerVote === 'SKIP' ? 'is-on' : ''}" id="skip-vote-btn">
+            ${state.viewerVote === 'SKIP' ? '✓ Bạn đã chọn bỏ qua' : 'Bỏ qua vòng này'}
           </button>
         </div>
       ` : ''}
 
       ${isHost ? `
-        <button type="button" class="btn btn-secondary btn-sm btn-block" id="host-finalize-votes-btn" style="border-style: dashed;">
-          ⚖️ Host: Chốt phiếu (${state.votedCount}/${state.livingCount})
+        <button type="button" class="btn btn-dashed btn-sm btn-block" id="host-finalize-votes-btn">
+          Chốt phiếu ngay (${state.votedCount}/${state.livingCount})
         </button>
       ` : ''}
     </div>
@@ -111,16 +116,15 @@ export function renderVotingScreen(container, state) {
     const modalContainer = document.getElementById('modal-container');
     if (!modalContainer || !me) return;
     const roleName = isBlind
-      ? '❓ Chế độ Ẩn danh'
-      : (me.role === ROLES.IMPOSTER ? '🕵️ Gián điệp (Spy)' : me.role === ROLES.MR_WHITE ? '👻 Mr. White' : '🛡️ Dân thường');
+      ? 'Chưa rõ phe'
+      : (me.role === ROLES.IMPOSTER ? 'Gián điệp' : me.role === ROLES.MR_WHITE ? 'Mr. White' : 'Dân thường');
+    const peekWord = me.role === ROLES.MR_WHITE && !isBlind ? 'Không có từ' : me.word;
     modalContainer.innerHTML = `
       <div class="modal-backdrop" id="peek-backdrop">
-        <div class="modal-dialog" style="text-align:center;">
-          <div style="font-size:13px; font-weight:700; color:var(--accent-cyan); margin-bottom:10px;">${roleName}</div>
-          <div style="font-family:var(--font-heading); font-size:30px; font-weight:900; color:#fff; padding:18px; border-radius:14px; background:var(--bg-primary); border:1px solid var(--border-glass); margin-bottom:16px;">
-            ${me.word}
-          </div>
-          <button type="button" class="btn btn-primary btn-block" id="close-peek-btn">Đóng & ẩn lại</button>
+        <div class="modal-dialog peek-dialog" role="dialog" aria-modal="true" aria-label="Từ bí mật của bạn">
+          <span class="role-badge ${isBlind ? 'blind' : me.role === ROLES.IMPOSTER ? 'imposter' : me.role === ROLES.MR_WHITE ? 'mr-white' : 'civilian'}">${roleName}</span>
+          <div class="peek-word">${escapeHtml(peekWord)}</div>
+          <button type="button" class="btn btn-primary btn-block" id="close-peek-btn">Gập hồ sơ lại</button>
         </div>
       </div>
     `;
@@ -137,23 +141,23 @@ export function renderVotingScreen(container, state) {
     if (!modalContainer) return;
     const wc = state.opponentWordCount;
     const hintHtml = wc
-      ? `<div style="display:inline-flex; align-items:center; gap:6px; background:rgba(0,242,254,0.12); border:1px solid rgba(0,242,254,0.4); color:var(--accent-cyan); padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; margin-bottom:12px;">💡 Gợi ý: Từ phe còn lại có <strong>${wc} từ</strong></div>`
+      ? `<div class="hint-pill">Từ cần đoán gồm <strong>${wc} chữ</strong></div>`
       : '';
     modalContainer.innerHTML = `
       <div class="modal-backdrop" id="guess-backdrop">
-        <div class="modal-dialog">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <h2 style="font-family:var(--font-heading); font-size:19px; color:var(--accent-gold);">${isBlind ? '🎯 Đoán từ phe còn lại' : '🎯 Đoán từ Dân làng'}</h2>
-            <button type="button" class="icon-btn" id="close-guess-btn">✕</button>
+        <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="guess-title">
+          <div class="modal-head">
+            <h2 class="modal-title" id="guess-title">${isBlind ? 'Đoán từ của phe kia' : 'Đoán từ của Dân'}</h2>
+            <button type="button" class="icon-btn" id="close-guess-btn" aria-label="Đóng">✕</button>
           </div>
           ${hintHtml}
-          <p style="font-size:13px; color:var(--text-muted); line-height:1.5; margin-bottom:12px;">
-            • <strong style="color:var(--accent-green);">Đúng</strong> (không phân biệt HOA/thường) → ${isBlind ? 'Phe bạn thắng ngay!' : 'Thắng ngay!'}<br>
-            • <strong style="color:var(--accent-crimson);">Sai</strong> → Bạn bị loại ngay lập tức!
-          </p>
-          <form id="spy-guess-form" style="display:flex; flex-direction:column; gap:10px;">
-            <input type="text" id="spy-guess-input" class="field-input" placeholder="${wc ? `Nhập ${wc} từ...` : (isBlind ? 'Nhập từ phe còn lại...' : 'Nhập từ dân làng...')}" required autocomplete="off" style="border-color:var(--accent-gold);" />
-            <button type="submit" class="btn btn-warning btn-block btn-lg">Chốt đoán</button>
+          <ul class="guess-rules">
+            <li><strong class="t-civ">Đúng:</strong> ${isBlind ? 'phe của bạn thắng ngay.' : 'phe Gián điệp thắng ngay.'}</li>
+            <li><strong class="t-spy">Sai:</strong> bạn bị loại ngay lập tức.${isBlind ? ' Đoán trúng từ của chính phe mình cũng tính là sai.' : ''}</li>
+          </ul>
+          <form id="spy-guess-form" class="guess-form">
+            <input type="text" id="spy-guess-input" class="field-input" placeholder="Nhập từ bạn đoán" required autocomplete="off" aria-label="Từ bạn đoán" />
+            <button type="submit" class="btn btn-warning btn-block btn-lg">Chốt đáp án</button>
           </form>
         </div>
       </div>
@@ -183,13 +187,14 @@ export function renderVotingScreen(container, state) {
       selectedTargetId = id;
       sound.playButtonClick();
 
-      document.querySelectorAll('.vote-target-card').forEach(c => c.classList.remove('selected'));
+      document.querySelectorAll('.vote-target-card').forEach(c => { c.classList.remove('selected'); c.setAttribute('aria-pressed', 'false'); });
       card.classList.add('selected');
+      card.setAttribute('aria-pressed', 'true');
 
       const target = livingPlayers.find(p => p.id === id);
       if (confirmBtn && target) {
         confirmBtn.disabled = false;
-        confirmBtn.innerHTML = `Gửi phiếu: <strong>${target.name}</strong>`;
+        confirmBtn.textContent = `Bỏ phiếu loại ${target.name}`;
       }
     });
   });
@@ -222,46 +227,46 @@ function renderEliminatedReveal(container, state) {
   const isImposter = player.role === ROLES.IMPOSTER;
   const isMrWhite = player.role === ROLES.MR_WHITE;
 
-  let roleText = '🛡️ DÂN THƯỜNG';
+  let roleText = 'Dân thường';
   let roleTitleClass = 'was-civilian';
-  let message = isBlind ? 'Thuộc phe Dân thường đã bị loại.' : 'Người bị loại là một Dân thường vô tội.';
+  let message = isBlind ? 'Một người phe Dân đã bị loại.' : 'Một người Dân vô tội đã bị loại.';
 
   if (isWrongGuess) {
-    roleText = isMrWhite ? '👻 MR. WHITE' : (isImposter ? '🕵️ GIÁN ĐIỆP' : '🛡️ DÂN THƯỜNG');
+    roleText = isMrWhite ? 'Mr. White' : (isImposter ? 'Gián điệp' : 'Dân thường');
     roleTitleClass = isImposter || isMrWhite ? 'was-imposter' : 'was-civilian';
-    message = `Đoán "${state.wrongGuessText}" — SAI nên bị loại ngay lập tức!`;
+    message = `Đoán "${escapeHtml(state.wrongGuessText)}" nhưng sai, nên bị loại ngay.`;
   } else if (isImposter) {
-    roleText = '🕵️ GIÁN ĐIỆP (SPY)';
+    roleText = 'Gián điệp';
     roleTitleClass = 'was-imposter';
-    message = isBlind ? 'Thuộc phe Gián điệp đã bị loại.' : 'Chính xác! Đã bắt đúng Gián điệp!';
+    message = isBlind ? 'Một người phe Gián điệp đã bị loại.' : 'Bắt đúng một Gián điệp!';
   } else if (isMrWhite) {
-    roleText = '👻 MR. WHITE';
+    roleText = 'Mr. White';
     roleTitleClass = 'was-imposter';
-    message = 'Chính xác! Đã bắt đúng Mr. White!';
+    message = 'Bắt đúng Mr. White!';
   }
 
   const breakdownHtml = !isWrongGuess && state.lastVoteResult?.details?.length
-    ? `<div class="vote-breakdown-list" style="justify-content:center; margin-top:12px;">
+    ? `<div class="vote-breakdown-list center">
         ${state.lastVoteResult.details.map(d =>
-          `<span class="vote-breakdown-chip">${d.voterAvatar} ${d.voterName} → <strong>${d.targetName}</strong></span>`
+          `<span class="vote-breakdown-chip">${d.voterAvatar} ${escapeHtml(d.voterName)} → <strong>${escapeHtml(d.targetName)}</strong></span>`
         ).join('')}
       </div>`
     : '';
 
   container.innerHTML = `
-    <div class="elimination-reveal-container" style="min-height: auto; padding: 16px 8px;">
-      <div class="eliminated-avatar-hero" style="background: ${player.color}30; border-color: ${player.color};">${player.avatar}</div>
-      <div style="font-size: 12px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">
-        ${isWrongGuess ? (isBlind ? 'Đoán sai từ phe kia' : 'Đoán sai từ dân làng') : `Bị loại vòng ${state.currentRound}`}
+    <div class="elimination-reveal-container">
+      <div class="mugshot">
+        <span class="avatar avatar-xl" style="--seat: ${player.color};">${player.avatar}</span>
+        <span class="stamp stamp-verdict ${roleTitleClass}">${roleText}</span>
       </div>
-      <h2 style="font-family: var(--font-heading); font-size: 28px; font-weight: 900; color: #fff; margin: 4px 0 8px;">${player.name}</h2>
-      <div class="eliminated-verdict-title ${roleTitleClass}">${roleText}</div>
-      <p style="color: var(--text-muted); font-size: 14px; max-width: 420px;">${message}</p>
+      <div class="elim-kicker">${isWrongGuess ? 'Đoán sai từ' : `Bị loại ở vòng ${state.currentRound}`}</div>
+      <h1 class="elim-name">${escapeHtml(player.name)}</h1>
+      <p class="elim-message">${message}</p>
       ${breakdownHtml}
-      <div style="margin-top: 20px; width: 100%; max-width: 300px;">
+      <div class="elim-actions">
         ${isHost
-          ? `<button type="button" class="btn btn-primary btn-block btn-lg" id="continue-after-reveal-btn">Tiếp tục ⟶</button>`
-          : `<div class="info-note">⏳ Chờ chủ phòng tiếp tục...</div>`
+          ? '<button type="button" class="btn btn-primary btn-block btn-lg" id="continue-after-reveal-btn">Tiếp tục</button>'
+          : '<div class="note">Chờ chủ phòng tiếp tục...</div>'
         }
       </div>
     </div>

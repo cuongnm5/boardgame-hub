@@ -1,66 +1,70 @@
-// Màn hình Trang chủ gọn gàng (Tạo phòng / Vào phòng không cần đăng nhập)
+// Màn hình Trang chủ (Tạo phòng / Vào phòng không cần đăng nhập)
 import { sound } from '../sound.js';
+import { escapeHtml } from '../utils.js';
 
 export function renderHomeScreen(container, state) {
   const urlRoom = new URLSearchParams(window.location.search).get('room') || '';
-  const initialCode = urlRoom.toUpperCase().slice(0, 6);
+  const initialCode = urlRoom.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 
   const publicRoomsHtml = state.publicRooms.length === 0
     ? ''
     : `
-      <div class="glass-panel">
-        <div class="section-title" style="margin-bottom: 10px; font-size: 14px;">
-          <span>🟢 Phòng đang chờ</span>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 8px;">
+      <section class="sheet">
+        <h2 class="sheet-title">Phòng đang chờ</h2>
+        <div class="room-list">
           ${state.publicRooms.map(r => `
             <div class="room-row">
-              <div>
-                <div style="font-family: var(--font-heading); font-weight: 800; color: var(--accent-cyan); letter-spacing: 2px; font-size: 16px;">${r.code}</div>
-                <div style="font-size: 12px; color: var(--text-muted);">${r.hostName} • ${r.playerCount}/${r.maxPlayers} người</div>
-              </div>
-              <button class="btn btn-secondary btn-sm quick-join-btn" data-code="${r.code}">Vào</button>
+              <div class="room-row-code">${escapeHtml(r.code)}</div>
+              <div class="room-row-meta">${escapeHtml(r.hostName)}<span>${r.playerCount}/${r.maxPlayers} người</span></div>
+              <button type="button" class="btn btn-secondary btn-sm quick-join-btn" data-code="${escapeHtml(r.code)}">Vào</button>
             </div>
           `).join('')}
         </div>
-      </div>
+      </section>
     `;
 
   container.innerHTML = `
-    <div class="setup-container" style="max-width: 440px; margin: 0 auto; width: 100%;">
-      <div class="hero-banner" style="padding: 8px 4px 4px;">
-        <h1 class="hero-title" style="font-size: 30px;">Ai Là Gián Điệp?</h1>
-        <p class="hero-subtitle" style="font-size: 14px;">Xem từ bí mật & bỏ phiếu ngay trên điện thoại.</p>
-      </div>
+    <div class="stack home">
+      <section class="dossier-hero">
+        <div class="dossier-tab">${initialCode ? `Lời mời vào phòng ${escapeHtml(initialCode)}` : 'Hồ sơ mật'}</div>
+        <div class="dossier-sheet">
+          <span class="stamp stamp-hero" aria-hidden="true">Tuyệt mật</span>
+          <h1 class="hero-title">Ai là<br>gián điệp?</h1>
+          <p class="hero-subtitle">Mỗi người nhận một từ bí mật. Gián điệp nhận từ hơi khác. Mô tả, nghi ngờ, bỏ phiếu và tìm ra kẻ lạc loài.</p>
+        </div>
+      </section>
 
-      <div class="glass-panel">
+      <section class="sheet">
+        <label class="field-label" for="home-name-input">Tên của bạn</label>
         <input
           type="text"
           id="home-name-input"
           class="field-input"
           maxlength="20"
-          placeholder="Nhập tên của bạn..."
-          value="${state.playerName.replace(/"/g, '&quot;')}"
+          autocomplete="nickname"
+          placeholder="Ví dụ: Minh"
+          value="${escapeHtml(state.playerName)}"
         />
 
-        <button class="btn btn-primary btn-block btn-lg" id="create-room-btn" style="margin-top: 12px;">
-          ✨ Tạo phòng mới
-        </button>
+        <button type="button" class="btn btn-primary btn-block btn-lg" id="create-room-btn">Tạo phòng mới</button>
 
-        <div class="or-divider">HOẶC VÀO PHÒNG</div>
+        <div class="or-divider">hoặc vào phòng của bạn bè</div>
 
-        <div style="display: flex; gap: 8px;">
+        <div class="join-row">
           <input
             type="text"
             id="join-code-input"
             class="field-input code-input"
             maxlength="6"
-            placeholder="MÃ PHÒNG"
-            value="${initialCode}"
+            autocomplete="off"
+            autocapitalize="characters"
+            placeholder="Mã phòng"
+            aria-label="Mã phòng"
+            value="${escapeHtml(initialCode)}"
           />
-          <button class="btn btn-cyan" id="join-room-btn" style="white-space: nowrap; padding: 0 20px;">Vào</button>
+          <button type="button" class="btn btn-secondary" id="join-room-btn">Vào phòng</button>
         </div>
-      </div>
+      </section>
 
       ${publicRoomsHtml}
     </div>
@@ -70,22 +74,25 @@ export function renderHomeScreen(container, state) {
   const codeInput = document.getElementById('join-code-input');
 
   nameInput?.addEventListener('input', (e) => state.setPlayerName(e.target.value));
+  codeInput?.addEventListener('input', () => {
+    const pos = codeInput.selectionStart;
+    codeInput.value = codeInput.value.toUpperCase();
+    codeInput.setSelectionRange(pos, pos);
+  });
 
   document.getElementById('create-room-btn')?.addEventListener('click', () => {
     sound.playButtonClick();
     state.createRoom(nameInput?.value || '');
   });
 
-  document.getElementById('join-room-btn')?.addEventListener('click', () => {
+  const join = () => {
     sound.playButtonClick();
     state.joinRoom(codeInput?.value || '', nameInput?.value || '');
-  });
+  };
 
+  document.getElementById('join-room-btn')?.addEventListener('click', join);
   codeInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      sound.playButtonClick();
-      state.joinRoom(codeInput.value, nameInput?.value || '');
-    }
+    if (e.key === 'Enter') join();
   });
 
   document.querySelectorAll('.quick-join-btn').forEach(btn => {
@@ -94,4 +101,8 @@ export function renderHomeScreen(container, state) {
       state.joinRoom(btn.dataset.code, nameInput?.value || '');
     });
   });
+
+  if (initialCode && state.playerName) {
+    document.getElementById('join-room-btn')?.focus();
+  }
 }

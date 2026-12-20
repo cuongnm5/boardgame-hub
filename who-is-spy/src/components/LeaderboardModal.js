@@ -1,5 +1,6 @@
 // Modal Bảng xếp hạng số lần chiến thắng (tính theo tên người chơi)
 import { sound } from '../sound.js';
+import { getBasePath } from '../utils.js';
 
 function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, (m) => ({
@@ -11,20 +12,15 @@ export function renderLeaderboardRows(list = [], limit = 50, highlightName = '')
   const normHighlight = String(highlightName || '').trim().toLowerCase();
   const sliced = list.slice(0, limit);
   if (sliced.length === 0) {
-    return `<div style="text-align:center; color:var(--text-dim); padding:16px; font-size:13px;">Chưa có dữ liệu chiến thắng nào. Hãy chơi một ván để lên bảng!</div>`;
+    return '<div class="empty-note">Chưa ai thắng ván nào. Chơi một ván để lên bảng.</div>';
   }
   return sliced.map((entry, idx) => {
-    const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
     const isMe = normHighlight && entry.name.trim().toLowerCase() === normHighlight;
     return `
-      <div class="player-recap-row" style="${isMe ? 'border-color: var(--accent-cyan); background: rgba(0,242,254,0.1);' : ''}">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <span style="min-width:28px; text-align:center; font-family:var(--font-heading); font-weight:800; font-size:${idx < 3 ? '18px' : '13px'}; color:var(--text-muted);">${medal}</span>
-          <span style="font-family:var(--font-heading); font-weight:700; color:#fff; font-size:15px;">${escapeHtml(entry.name)}</span>
-        </div>
-        <span style="font-family:var(--font-heading); font-weight:800; font-size:14px; color:var(--accent-gold);">
-          ${entry.wins} thắng
-        </span>
+      <div class="lb-row ${isMe ? 'is-me' : ''} ${idx < 3 ? `top top-${idx + 1}` : ''}">
+        <span class="lb-rank">${idx + 1}</span>
+        <span class="lb-name">${escapeHtml(entry.name)}</span>
+        <span class="lb-wins">${entry.wins} <small>thắng</small></span>
       </div>
     `;
   }).join('');
@@ -38,15 +34,16 @@ export function showLeaderboardModal(state) {
   const render = (list) => {
     modalContainer.innerHTML = `
       <div class="modal-backdrop" id="lb-backdrop">
-        <div class="modal-dialog">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-            <h2 style="font-family:var(--font-heading); font-size:20px; color:var(--accent-gold);">🏆 Bảng xếp hạng thắng</h2>
-            <button type="button" class="icon-btn" id="close-lb-btn">✕</button>
+        <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="lb-title">
+          <div class="modal-head">
+            <h2 class="modal-title" id="lb-title">Bảng xếp hạng</h2>
+            <button type="button" class="icon-btn" id="close-lb-btn" aria-label="Đóng">✕</button>
           </div>
-          <div style="display:flex; flex-direction:column; gap:8px; max-height:60vh; overflow-y:auto;">
+          <p class="modal-text">Tính theo tên người chơi, cộng dồn qua mọi phòng.</p>
+          <div class="lb-list">
             ${renderLeaderboardRows(list, 50, state.playerName)}
           </div>
-          <button type="button" class="btn btn-primary btn-block" id="done-lb-btn" style="margin-top:16px;">Đóng</button>
+          <button type="button" class="btn btn-primary btn-block" id="done-lb-btn">Đóng</button>
         </div>
       </div>
     `;
@@ -60,7 +57,7 @@ export function showLeaderboardModal(state) {
 
   render(state.leaderboard || []);
 
-  fetch('/api/leaderboard')
+  fetch(`${getBasePath()}api/leaderboard`)
     .then(r => r.json())
     .then(d => {
       if (Array.isArray(d?.leaderboard)) {

@@ -17,14 +17,15 @@ let toastWrap = document.getElementById('wis-toast-wrap');
 if (!toastWrap) {
   toastWrap = document.createElement('div');
   toastWrap.id = 'wis-toast-wrap';
-  toastWrap.style.cssText = 'position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:9999; display:flex; flex-direction:column; gap:8px; pointer-events:none; max-width:92vw;';
+  toastWrap.className = 'toast-wrap';
+  toastWrap.setAttribute('role', 'status');
+  toastWrap.setAttribute('aria-live', 'polite');
   document.body.appendChild(toastWrap);
 }
 
 state.onToast((msg, tone = 'info') => {
   const el = document.createElement('div');
-  const bg = tone === 'error' ? 'rgba(220,38,38,0.94)' : tone === 'success' ? 'rgba(16,185,129,0.94)' : 'rgba(15,23,42,0.94)';
-  el.style.cssText = `background:${bg}; color:#fff; padding:9px 16px; border-radius:999px; font-size:13px; font-weight:700; box-shadow:0 8px 24px rgba(0,0,0,0.45); border:1px solid rgba(255,255,255,0.18); text-align:center;`;
+  el.className = `toast toast-${tone}`;
   el.textContent = msg;
   toastWrap.appendChild(el);
   setTimeout(() => el.remove(), 3000);
@@ -34,38 +35,24 @@ function renderApp() {
   if (!app) return;
 
   app.innerHTML = `
-    <header class="app-header">
-      <div class="brand-badge" id="brand-logo-btn" style="cursor: pointer;">
-        <span class="brand-icon">🕵️</span>
-        <div>
-          <div class="brand-title">Ai Là Gián Điệp?</div>
-        </div>
-      </div>
+    <header class="app-header ${state.roomCode ? 'in-room' : ''}">
+      <button type="button" class="brand" id="brand-logo-btn" aria-label="Ai Là Gián Điệp">
+        <span class="brand-mark" aria-hidden="true">?</span>
+        <span class="brand-title">Ai là gián điệp</span>
+      </button>
 
       <div class="header-actions">
+        ${state.roomCode ? `<span class="header-room" title="Mã phòng">${state.roomCode}</span>` : ''}
+        <button class="icon-btn" id="leaderboard-header-btn" title="Bảng xếp hạng" aria-label="Bảng xếp hạng">🏆</button>
+        <button class="icon-btn" id="sound-toggle-btn" title="Bật/tắt âm thanh" aria-label="Bật/tắt âm thanh">${sound.isMuted ? '🔇' : '🔊'}</button>
+        <button class="icon-btn" id="help-header-btn" title="Luật chơi" aria-label="Luật chơi">📖</button>
         ${state.roomCode ? `
-          <span style="display:inline-flex; align-items:center; padding:4px 10px; border-radius:999px; background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.4); color:var(--accent-cyan); font-size:12px; font-weight:800; letter-spacing:1px;">
-            ${state.roomCode}
-          </span>
-        ` : ''}
-        <button class="icon-btn" id="leaderboard-header-btn" title="Bảng xếp hạng thắng">
-          🏆
-        </button>
-        <button class="icon-btn" id="sound-toggle-btn" title="Bật/Tắt âm thanh">
-          ${sound.isMuted ? '🔇' : '🔊'}
-        </button>
-        <button class="icon-btn" id="help-header-btn" title="Hướng dẫn luật chơi">
-          📖
-        </button>
-        ${state.roomCode ? `
-          <button class="icon-btn" id="lobby-header-btn" title="${state.isHost() && state.phase !== PHASES.SETUP ? 'Về phòng chờ' : 'Rời phòng'}">
-            🏠
-          </button>
+          <button class="icon-btn" id="lobby-header-btn" title="${state.isHost() && state.phase !== PHASES.SETUP ? 'Về phòng chờ' : 'Rời phòng'}" aria-label="${state.isHost() && state.phase !== PHASES.SETUP ? 'Về phòng chờ' : 'Rời phòng'}">🚪</button>
         ` : ''}
       </div>
     </header>
 
-    <main id="screen-container" style="flex: 1; display: flex; flex-direction: column; justify-content: center;"></main>
+    <main id="screen-container" class="screen" data-phase="${state.phase}"></main>
   `;
 
   document.getElementById('leaderboard-header-btn')?.addEventListener('click', () => {
@@ -78,7 +65,7 @@ function renderApp() {
   });
 
   document.getElementById('help-header-btn')?.addEventListener('click', () => {
-    showRulesModal();
+    showRulesModal(state.roomCode ? state.config?.mode : 'CLASSIC');
   });
 
   document.getElementById('lobby-header-btn')?.addEventListener('click', () => {

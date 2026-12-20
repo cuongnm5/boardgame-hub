@@ -123,7 +123,7 @@ function createInitialGameState(playersInfo) {
   }));
 
   const state = {
-    phase: 'playing', // 'playing' | 'discard' | 'ended'
+    phase: 'draw', // 'draw' (chờ người chơi bấm rút bài) | 'playing' | 'discard' | 'ended'
     drawPile: deck,
     discardPile: [],
     players,
@@ -133,7 +133,9 @@ function createInitialGameState(playersInfo) {
     winnerId: null,
     turnNumber: 1,
     logs: [],
-    lastPlayedCard: null
+    lastPlayedCard: null,
+    lastDraw: null, // { seq, playerId, count, cardIds } — để client chạy hoạt ảnh rút bài
+    drawSeq: 0
   };
 
   // Deal 5 cards to each player
@@ -152,14 +154,42 @@ function startTurn(state, advanceIndex = true) {
     state.currentTurnIndex = (state.currentTurnIndex + 1) % state.players.length;
     state.turnNumber += 1;
   }
-  state.phase = 'playing';
+  // Không tự rút: người chơi phải bấm vào chồng bài / nút "Rút bài" (drawForTurn)
+  state.phase = 'draw';
   state.playsRemaining = MAX_PLAYS_PER_TURN;
   state.pendingAction = null;
 
   const current = state.players[state.currentTurnIndex];
-  const drawCount = current.hand.length === 0 ? 5 : 2;
-  drawCards(state, current, drawCount);
-  addLog(state, `Đến lượt ${current.name} (rút ${drawCount} lá).`, 'turn');
+  addLog(state, `Đến lượt ${current.name}.`, 'turn');
+}
+
+function getTurnDrawCount(player) {
+  return player.hand.length === 0 ? 5 : 2;
+}
+
+function recordDraw(state, player, drawn) {
+  state.drawSeq = (state.drawSeq || 0) + 1;
+  state.lastDraw = {
+    seq: state.drawSeq,
+    playerId: player.id,
+    count: drawn.length,
+    cardIds: drawn.map((c) => c.id)
+  };
+}
+
+// Rút bài đầu lượt (2 lá, hoặc 5 lá nếu trên tay hết bài)
+function drawForTurn(state, playerId) {
+  const current = state.players[state.currentTurnIndex];
+  if (state.phase === 'ended') return { error: 'Ván đấu đã kết thúc.' };
+  if (!current || current.id !== playerId) return { error: 'Chưa tới lượt của bạn.' };
+  if (state.phase !== 'draw') return { error: 'Bạn đã rút bài cho lượt này rồi.' };
+
+  const count = getTurnDrawCount(current);
+  const drawn = drawCards(state, current, count);
+  recordDraw(state, current, drawn);
+  state.phase = 'playing';
+  addLog(state, `${current.name} rút ${drawn.length} lá.`, 'turn');
+  return { ok: true, drawnIds: drawn.map((c) => c.id) };
 }
 
 function checkWinner(state) {
@@ -313,7 +343,8 @@ function playCard(state, playerId, payload) {
       removeCardFromHand(current, cardId);
       state.discardPile.push(card);
       state.playsRemaining -= 1;
-      drawCards(state, current, 2);
+      const drawn = drawCards(state, current, 2);
+      recordDraw(state, current, drawn);
       state.lastPlayedCard = { playerId, card, as: 'action' };
       addLog(state, `${current.name} đánh Pass Go — rút thêm 2 lá!`, 'action');
       return { ok: true };
@@ -776,6 +807,7 @@ function endTurn(state, playerId) {
   const current = state.players[state.currentTurnIndex];
   if (state.phase === 'ended') return { error: 'Ván đấu đã kết thúc.' };
   if (current.id !== playerId) return { error: 'Chưa tới lượt của bạn.' };
+  if (state.phase === 'draw') return { error: 'Bạn cần rút bài trước.' };
   if (state.pendingAction) return { error: 'Đang chờ người chơi khác phản hồi hành động.' };
 
   if (current.hand.length > MAX_HAND_SIZE) {
@@ -822,6 +854,15 @@ function serializeForPlayer(state, viewerId) {
     discardCount: state.discardPile.length,
     currentTurnPlayerId: current ? current.id : null,
     playsRemaining: state.playsRemaining,
+    turnDrawCount: current ? getTurnDrawCount(current) : 0,
+    lastDraw: state.lastDraw
+      ? {
+          seq: state.lastDraw.seq,
+          playerId: state.lastDraw.playerId,
+          count: state.lastDraw.count,
+          cardIds: state.lastDraw.playerId === viewerId ? state.lastDraw.cardIds : undefined
+        }
+      : null,
     winnerId: state.winnerId,
     pendingAction: state.pendingAction,
     lastPlayedCard: state.lastPlayedCard,
@@ -857,6 +898,7 @@ module.exports = {
   moveWildcard,
   respondPending,
   endTurn,
+  drawForTurn,
   discardCards,
   serializeForPlayer,
   isSetComplete,

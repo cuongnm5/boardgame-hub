@@ -1,6 +1,7 @@
 // Modal Quản lý và Nhập cặp từ tùy chỉnh
 import { sound } from '../sound.js';
 import { CATEGORIES } from '../words.js';
+import { escapeHtml } from '../utils.js';
 
 export function showCustomWordsModal(state) {
   const modalContainer = document.getElementById('modal-container');
@@ -9,54 +10,49 @@ export function showCustomWordsModal(state) {
   sound.playButtonClick();
 
   const renderModal = () => {
-    const listHtml = state.config.customPairs.length === 0 
-      ? `<div style="text-align: center; color: var(--text-dim); padding: 16px;">Chưa có cặp từ tự tạo nào. Hãy thêm cặp từ bên dưới nhé!</div>`
-      : state.config.customPairs.map((pair, idx) => `
-        <div style="background: var(--bg-tertiary); padding: 10px 14px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-          <div style="font-size: 13px;">
-            <span style="color: var(--accent-green); font-weight: 700;">Dân: ${pair.civilian}</span> 
-            <span style="color: var(--text-dim); margin: 0 4px;">vs</span> 
-            <span style="color: var(--accent-crimson); font-weight: 700;">Gián điệp: ${pair.imposter}</span>
+    const current = state.config.currentCustomPair || {};
+    const listHtml = state.config.customPairs.length === 0
+      ? '<div class="empty-note">Chưa có cặp từ nào. Thêm cặp đầu tiên ở bên dưới.</div>'
+      : state.config.customPairs.map((pair, idx) => {
+        const inUse = state.config.category === CATEGORIES.CUSTOM && current.civilian === pair.civilian && current.imposter === pair.imposter;
+        return `
+        <div class="pair-row ${inUse ? 'is-active' : ''}">
+          <div class="pair-words">
+            <span class="t-civ">${escapeHtml(pair.civilian)}</span>
+            <span class="pair-vs">vs</span>
+            <span class="t-spy">${escapeHtml(pair.imposter)}</span>
           </div>
-          <div style="display: flex; gap: 6px;">
-            <button class="btn btn-secondary use-custom-btn" data-index="${idx}" style="padding: 3px 8px; font-size: 11px;">
-              Dùng ván này
-            </button>
-            <button class="icon-btn remove-custom-btn" data-index="${idx}" style="width: 26px; height: 26px; font-size: 11px; color: var(--accent-crimson);">✕</button>
+          <div class="pair-actions">
+            ${inUse ? '<span class="tag">Đang dùng</span>' : `<button type="button" class="btn btn-ghost btn-xs use-custom-btn" data-index="${idx}">Dùng</button>`}
+            <button type="button" class="icon-btn icon-btn-sm remove-custom-btn" data-index="${idx}" aria-label="Xóa cặp từ">✕</button>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
 
     modalContainer.innerHTML = `
       <div class="modal-backdrop" id="custom-words-backdrop">
-        <div class="modal-dialog">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-            <h2 style="font-family: var(--font-heading); font-size: 20px; color: var(--accent-cyan);">✍️ Kho từ tự tạo (${state.config.customPairs.length})</h2>
-            <button class="icon-btn" id="close-custom-btn">✕</button>
+        <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="custom-title">
+          <div class="modal-head">
+            <h2 class="modal-title" id="custom-title">Từ tự nhập (${state.config.customPairs.length})</h2>
+            <button type="button" class="icon-btn" id="close-custom-btn" aria-label="Đóng">✕</button>
           </div>
 
-          <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; max-height: 180px; overflow-y: auto;">
-            ${listHtml}
-          </div>
+          <div class="pair-list">${listHtml}</div>
 
-          <form id="add-pair-form" style="display: flex; flex-direction: column; gap: 12px; background: var(--bg-primary); padding: 14px; border-radius: var(--radius-lg); border: 1px solid var(--border-glass);">
-            <div style="font-size: 13px; font-weight: 700; color: #fff;">➕ Thêm cặp từ mới</div>
-            <div>
-              <label style="font-size: 11px; color: var(--accent-green); font-weight: 700; display: block; margin-bottom: 4px;">Từ cho DÂN THƯỜNG:</label>
-              <input type="text" id="civ-word-input" placeholder="VD: Trà sữa" required style="width: 100%; background: var(--bg-secondary); border: 1px solid var(--border-glass); border-radius: var(--radius-sm); padding: 8px 12px; color: #fff; font-size: 14px; outline: none;" />
+          <form id="add-pair-form" class="pair-form">
+            <div class="pair-form-row">
+              <label class="field-label t-civ" for="civ-word-input">Từ của Dân</label>
+              <input type="text" id="civ-word-input" class="field-input" placeholder="Ví dụ: Trà sữa" required autocomplete="off" />
             </div>
-            <div>
-              <label style="font-size: 11px; color: var(--accent-crimson); font-weight: 700; display: block; margin-bottom: 4px;">Từ cho KẺ GIẢ MẠO:</label>
-              <input type="text" id="imp-word-input" placeholder="VD: Cà phê" required style="width: 100%; background: var(--bg-secondary); border: 1px solid var(--border-glass); border-radius: var(--radius-sm); padding: 8px 12px; color: #fff; font-size: 14px; outline: none;" />
+            <div class="pair-form-row">
+              <label class="field-label t-spy" for="imp-word-input">Từ của Gián điệp</label>
+              <input type="text" id="imp-word-input" class="field-input" placeholder="Ví dụ: Cà phê" required autocomplete="off" />
             </div>
-            <button type="submit" class="btn btn-secondary btn-block" style="padding: 10px; font-size: 14px;">
-              💾 Lưu cặp từ này
-            </button>
+            <button type="submit" class="btn btn-ink btn-block">Thêm và dùng cho ván này</button>
           </form>
 
-          <button class="btn btn-primary btn-block" id="done-custom-btn" style="margin-top: 16px;">
-            Hoàn tất & Đóng
-          </button>
+          <button type="button" class="btn btn-primary btn-block" id="done-custom-btn">Xong</button>
         </div>
       </div>
     `;

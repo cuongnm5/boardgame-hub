@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import { sound } from '../sound.js';
 import { ROLES } from '../state.js';
 import { renderLeaderboardRows } from './LeaderboardModal.js';
+import { escapeHtml } from '../utils.js';
 
 export function renderGameOverScreen(container, state) {
   const isHost = state.isHost();
@@ -12,10 +13,11 @@ export function renderGameOverScreen(container, state) {
   if (state.lastWinnerId !== gameOverKey) {
     state.lastWinnerId = gameOverKey;
     try {
-      confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+      const colors = ['#d63a2f', '#e8dcc0', '#3fb594', '#e0a63c'];
+      confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 }, colors });
       setTimeout(() => {
-        confetti({ particleCount: 70, angle: 60, spread: 55, origin: { x: 0 } });
-        confetti({ particleCount: 70, angle: 120, spread: 55, origin: { x: 1 } });
+        confetti({ particleCount: 70, angle: 60, spread: 55, origin: { x: 0 }, colors });
+        confetti({ particleCount: 70, angle: 120, spread: 55, origin: { x: 1 }, colors });
       }, 280);
     } catch (e) {}
     sound.playVictory();
@@ -25,116 +27,74 @@ export function renderGameOverScreen(container, state) {
   const isWordGuessed = (state.winReason === 'SPY_GUESSED' || state.winReason === 'WORD_GUESSED') && state.winningGuesser;
   const isBlind = state.isBlindMode();
 
-  const trophyIcon = isWordGuessed ? '🎯' : (isCivilianWin ? '🏆' : '🎭');
-  const winnerTitle = isWordGuessed
-    ? (isCivilianWin ? 'PHE DÂN THƯỜNG ĐOÁN TRÚNG!' : 'PHE GIÁN ĐIỆP ĐOÁN TRÚNG!')
-    : (isCivilianWin ? 'DÂN THƯỜNG CHIẾN THẮNG!' : 'GIÁN ĐIỆP CHIẾN THẮNG!');
+  const winnerTitle = isCivilianWin ? 'Dân thường thắng' : 'Gián điệp thắng';
 
   let winnerSubtitle = isBlind
-    ? (isCivilianWin ? 'Phe Gián điệp đã bị loại hết!' : 'Phe Dân thường đã bị loại hết!')
+    ? (isCivilianWin ? 'Phe Gián điệp đã bị loại hết.' : 'Phe Dân thường đã bị loại hết.')
     : (isCivilianWin
-        ? 'Dân làng đã xuất sắc vạch trần tất cả Kẻ giả mạo!'
-        : 'Kẻ giả mạo đã ẩn mình hoàn hảo và đánh lừa tất cả mọi người!');
+        ? 'Mọi Gián điệp đều đã bị lật mặt.'
+        : 'Gián điệp đã đông bằng số Dân còn lại.');
 
   if (isWordGuessed) {
-    winnerSubtitle = `${state.winningGuesser.avatar} ${state.winningGuesser.name} đã đoán đúng từ phe còn lại: "${state.winningGuesser.guess}" và thắng ngay lập tức!`;
+    winnerSubtitle = `${state.winningGuesser.avatar} ${escapeHtml(state.winningGuesser.name)} đoán đúng từ "${escapeHtml(state.winningGuesser.guess)}".`;
   }
 
   const bannerClass = isCivilianWin ? 'civilians' : 'imposters';
 
+  const roleOf = (p) => p.role === ROLES.IMPOSTER ? ['spy', 'Gián điệp'] : p.role === ROLES.MR_WHITE ? ['white', 'Mr. White'] : ['civ', 'Dân thường'];
   const playersListHtml = state.players.map(p => {
-    let roleBadge = '<span style="color: var(--accent-green); font-weight: 700;">Dân thường</span>';
-    if (p.role === ROLES.IMPOSTER) {
-      roleBadge = '<span style="color: var(--accent-crimson); font-weight: 700;">Kẻ giả mạo (Spy)</span>';
-    } else if (p.role === ROLES.MR_WHITE) {
-      roleBadge = '<span style="color: var(--accent-gold); font-weight: 700;">Mr. White</span>';
-    }
-
+    const [cls, label] = roleOf(p);
+    const won = isCivilianWin ? cls === 'civ' : cls !== 'civ';
     return `
-      <div class="player-recap-row">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 20px;">${p.avatar}</span>
-          <div>
-            <div style="font-family: var(--font-heading); font-weight: 700; color: #fff; font-size: 15px;">
-              ${p.name}
-            </div>
-            <div style="font-size: 12px;">
-              ${roleBadge} • <span style="color: var(--text-muted);">Từ: "${p.word}"</span>
-            </div>
-          </div>
+      <li class="player-recap-row ${p.isAlive ? '' : 'is-out'} ${won ? 'is-winner' : ''}">
+        <span class="avatar avatar-sm" style="--seat: ${p.color};">${p.avatar}</span>
+        <div class="recap-main">
+          <div class="recap-name">${escapeHtml(p.name)}${p.id === state.playerId ? ' <span class="tag">Bạn</span>' : ''}</div>
+          <div class="recap-sub"><span class="t-${cls}">${label}</span> · ${p.role === ROLES.MR_WHITE ? 'không có từ' : `"${escapeHtml(p.word)}"`}</div>
         </div>
-
-        <div>
-          ${p.isAlive
-            ? '<span style="font-size: 11px; color: var(--accent-green); background: rgba(16, 185, 129, 0.15); padding: 3px 8px; border-radius: var(--radius-full); font-weight: 700;">Sống sót</span>'
-            : '<span style="font-size: 11px; color: var(--text-dim); background: rgba(255, 255, 255, 0.05); padding: 3px 8px; border-radius: var(--radius-full);">Đã bị loại</span>'
-          }
-        </div>
-      </div>
+        <span class="recap-state">${p.isAlive ? 'Còn sống' : 'Bị loại'}</span>
+      </li>
     `;
   }).join('');
 
   container.innerHTML = `
-    <div class="gameover-container">
-      <div class="winner-trophy-hero">${trophyIcon}</div>
+    <div class="stack gameover-container">
+      <section class="verdict ${bannerClass}">
+        <span class="stamp stamp-verdict-lg">Hồ sơ đã đóng</span>
+        <h1 class="winner-banner-title">${winnerTitle}</h1>
+        <p class="winner-sub">${winnerSubtitle}</p>
+      </section>
 
-      <div>
-        <h1 class="winner-banner-title ${bannerClass}">${winnerTitle}</h1>
-        <p style="color: var(--text-muted); font-size: 15px; max-width: 520px; margin: 0 auto;">
-          ${winnerSubtitle}
-        </p>
-      </div>
-
-      <!-- Cặp từ bí mật recap -->
       <div class="gameover-recap-grid">
-        <div class="recap-word-card">
-          <div class="recap-word-label">Từ của Dân thường:</div>
-          <div class="recap-word-value" style="color: var(--accent-green);">
-            ${state.wordPair?.civilianWord || ''}
-          </div>
+        <div class="recap-word-card civ">
+          <div class="recap-word-label">Từ của Dân</div>
+          <div class="recap-word-value">${escapeHtml(state.wordPair?.civilianWord || '')}</div>
         </div>
-
-        <div class="recap-word-card">
-          <div class="recap-word-label">Từ của Kẻ giả mạo:</div>
-          <div class="recap-word-value" style="color: var(--accent-crimson);">
-            ${state.wordPair?.imposterWord || ''}
-          </div>
+        <div class="recap-word-card spy">
+          <div class="recap-word-label">Từ của Gián điệp</div>
+          <div class="recap-word-value">${escapeHtml(state.wordPair?.imposterWord || '')}</div>
         </div>
       </div>
 
-      <!-- Danh sách vai trò tất cả người chơi -->
-      <div class="section-title" style="align-self: flex-start; margin-bottom: 0; width: 100%; max-width: 600px; margin: 0 auto;">
-        <span>📋 Bảng tổng kết người chơi (${state.players.length} người)</span>
-      </div>
-      <div class="players-recap-list">
-        ${playersListHtml}
-      </div>
+      <section class="sheet">
+        <h2 class="sheet-title">Lật bài ${state.players.length} người</h2>
+        <ul class="players-recap-list">${playersListHtml}</ul>
+      </section>
 
       ${(state.leaderboard && state.leaderboard.length > 0) ? `
-        <div class="section-title" style="align-self: flex-start; margin-bottom: 0; width: 100%; max-width: 600px; margin: 0 auto;">
-          <span>🏆 Bảng xếp hạng thắng (Top 10)</span>
-        </div>
-        <div class="players-recap-list">
-          ${renderLeaderboardRows(state.leaderboard, 10, state.playerName)}
-        </div>
+        <section class="sheet">
+          <h2 class="sheet-title">Bảng xếp hạng</h2>
+          <div class="players-recap-list">${renderLeaderboardRows(state.leaderboard, 10, state.playerName)}</div>
+        </section>
       ` : ''}
 
-      <!-- Action Buttons -->
-      <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 420px; margin-top: 10px;">
+      <div class="gameover-actions sticky-cta">
         ${isHost ? `
-          <button class="btn btn-primary btn-lg btn-block" id="play-again-btn">
-            🔁 CHƠI TIẾP VÁN MỚI (TỪ MỚI)
-          </button>
-          <button class="btn btn-secondary btn-block" id="back-to-setup-btn">
-            ⚙️ Quay về phòng chờ (Lobby)
-          </button>
+          <button class="btn btn-primary btn-lg btn-block" id="play-again-btn">Chơi ván mới với từ mới</button>
+          <button class="btn btn-ghost btn-block" id="back-to-setup-btn">Về phòng chờ</button>
         ` : `
-          <div style="text-align:center; font-size:14px; color:var(--accent-cyan); font-weight:700; padding:10px;">
-            ⏳ Đang chờ chủ phòng bắt đầu ván mới...
-          </div>
-          <button class="btn btn-secondary btn-block" id="leave-after-game-btn">
-            🚪 Rời phòng
-          </button>
+          <div class="note">Chờ chủ phòng bắt đầu ván mới...</div>
+          <button class="btn btn-ghost btn-block" id="leave-after-game-btn">Rời phòng</button>
         `}
       </div>
     </div>
